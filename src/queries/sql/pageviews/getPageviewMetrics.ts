@@ -1,5 +1,5 @@
 import clickhouse from '@/lib/clickhouse';
-import { EVENT_COLUMNS, FILTER_COLUMNS, SESSION_COLUMNS } from '@/lib/constants';
+import { EVENT_COLUMNS, FILTER_COLUMNS } from '@/lib/constants';
 import { CLICKHOUSE, PRISMA, runQuery } from '@/lib/db';
 import prisma from '@/lib/prisma';
 import type { QueryFilters } from '@/lib/types';
@@ -33,14 +33,15 @@ async function relationalQuery(
 ): Promise<PageviewMetricsData[]> {
   const { type, limit = 500, offset = 0 } = parameters;
   let column = getPageviewColumn(type);
-  const { rawQuery, parseFilters } = prisma;
+  const { rawQuery, getUserKeySQL, parseFilters } = prisma;
+  // Gmoon: a visitor is a user (the wallet behind a session, or the session itself), so the session is always joined.
   const { filterQuery, joinSessionQuery, cohortQuery, excludeBounceQuery, queryParams } =
     parseFilters(
       {
         ...filters,
         websiteId,
       },
-      { joinSession: SESSION_COLUMNS.includes(type) },
+      { joinSession: true },
     );
   const fullPathSearchQuery =
     type === 'fullPath' && filters.search
@@ -83,7 +84,7 @@ async function relationalQuery(
   return rawQuery(
     `
     select ${selectColumn} x,
-      count(distinct website_event.session_id) as y
+      count(distinct ${getUserKeySQL('session')}) as y
     from website_event
     ${cohortQuery}
     ${excludeBounceQuery}

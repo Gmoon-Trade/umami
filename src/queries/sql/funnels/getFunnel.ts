@@ -46,13 +46,17 @@ async function relationalQuery(
   filters: QueryFilters,
 ): Promise<Array<FunnelResult>> {
   const { startDate, endDate, window, steps } = parameters;
-  const { rawQuery, getAddIntervalQuery, parseFilters } = prisma;
-  const { filterQuery, joinSessionQuery, cohortQuery, queryParams } = parseFilters({
-    ...filters,
-    websiteId,
-    startDate,
-    endDate,
-  });
+  const { rawQuery, getAddIntervalQuery, getUserKeySQL, parseFilters } = prisma;
+  // Gmoon: steps are counted by user (a wallet on every device is one user), so the session is always joined.
+  const { filterQuery, joinSessionQuery, cohortQuery, queryParams } = parseFilters(
+    {
+      ...filters,
+      websiteId,
+      startDate,
+      endDate,
+    },
+    { joinSession: true },
+  );
   const { levelOneQuery, levelQuery, sumQuery, params } = getFunnelQuery(steps, window);
 
   function buildExistsFilters(
@@ -126,7 +130,7 @@ async function relationalQuery(
         if (levelNumber === 1) {
           pv.levelOneQuery = `
           WITH level1 AS (
-            select distinct website_event.session_id, website_event.created_at
+            select distinct ${getUserKeySQL('session')} as user_key, website_event.created_at
             from website_event
             ${cohortQuery}
             ${joinSessionQuery}
@@ -139,10 +143,14 @@ async function relationalQuery(
         } else {
           pv.levelQuery += `
           , level${levelNumber} AS (
-            select distinct we.session_id, we.created_at
+            select distinct l.user_key, we.created_at
             from level${i} l
+            join session ws
+                on ${getUserKeySQL('ws')} = l.user_key
+                and ws.website_id = {{websiteId::uuid}}
             join website_event we
-                on l.session_id = we.session_id
+                on we.session_id = ws.session_id
+                and we.website_id = ws.website_id
             where we.website_id = {{websiteId::uuid}}
                 and we.created_at between l.created_at and ${getAddIntervalQuery(
                   `l.created_at `,
@@ -155,7 +163,7 @@ async function relationalQuery(
           )`;
         }
 
-        pv.sumQuery += `\n${startSum}select ${levelNumber} as level, count(distinct(session_id)) as count from level${levelNumber}`;
+        pv.sumQuery += `\n${startSum}select ${levelNumber} as level, count(distinct(user_key)) as count from level${levelNumber}`;
         pv.params[i] = paramValue;
 
         return pv;

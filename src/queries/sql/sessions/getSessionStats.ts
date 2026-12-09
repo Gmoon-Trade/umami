@@ -15,18 +15,22 @@ export async function getSessionStats(...args: [websiteId: string, filters: Quer
 
 async function relationalQuery(websiteId: string, filters: QueryFilters) {
   const { timezone = 'utc', unit = 'day' } = filters;
-  const { getDateSQL, parseFilters, rawQuery } = prisma;
+  const { getDateSQL, getUserKeySQL, parseFilters, rawQuery } = prisma;
+  // Gmoon: a visitor is a user (the wallet behind a session, or the session itself), so the session is always joined.
   const { filterQuery, joinSessionQuery, cohortQuery, excludeBounceQuery, queryParams } =
-    parseFilters({
-      ...filters,
-      websiteId,
-    });
+    parseFilters(
+      {
+        ...filters,
+        websiteId,
+      },
+      { joinSession: true },
+    );
 
   return rawQuery(
     `
     select
       ${getDateSQL('website_event.created_at', unit, timezone)} x,
-      count(distinct website_event.session_id) y
+      count(distinct ${getUserKeySQL('session')}) y
     from website_event
     ${cohortQuery}
     ${excludeBounceQuery}

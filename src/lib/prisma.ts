@@ -232,17 +232,32 @@ function getCohortQuery(filters: QueryFilters = {}) {
 
   const filterQuery = getFilterQuery(filters, { isCohort: true, cohortMatch, cohortActionName });
 
+  // Gmoon: a cohort is a set of users, not of sessions. The users who match are collected first, then every session of
+  // those users joins, so a wallet that matched once on one device brings in its sessions on every device and network.
   return `join
-    (select distinct website_event.session_id
-    from website_event
-    join session on session.session_id = website_event.session_id
-      and session.website_id = website_event.website_id
-    where website_event.website_id = {{websiteId}}
-      and website_event.created_at between {{cohort_startDate}} and {{cohort_endDate}}
-      ${filterQuery}
+    (select distinct cohort_session.session_id
+    from session cohort_session
+    join (select distinct ${getUserKeySQL('session')} as user_key
+      from website_event
+      join session on session.session_id = website_event.session_id
+        and session.website_id = website_event.website_id
+      where website_event.website_id = {{websiteId}}
+        and website_event.created_at between {{cohort_startDate}} and {{cohort_endDate}}
+        ${filterQuery}
+      ) cohort_user
+      on ${getUserKeySQL('cohort_session')} = cohort_user.user_key
+    where cohort_session.website_id = {{websiteId}}
     ) cohort
     on cohort.session_id = website_event.session_id
     `;
+}
+
+/**
+ * Gmoon: the user behind a session. A session that called identify carries the distinct ID (a wallet address), so
+ * every device, network and month of one wallet is one user; an anonymous session stays a user of its own.
+ */
+function getUserKeySQL(sessionAlias: string = 'session'): string {
+  return `coalesce(${sessionAlias}.distinct_id, ${sessionAlias}.session_id::text)`;
 }
 
 function getExcludeBounceQuery(filters: Record<string, any>) {
@@ -942,6 +957,7 @@ export default {
   getDateStringSQL,
   getDateWeeklySQL,
   getFilterQuery,
+  getUserKeySQL,
   getPropertyFilterQuery,
   getSearchParameters,
   getTimestampDiffSQL,

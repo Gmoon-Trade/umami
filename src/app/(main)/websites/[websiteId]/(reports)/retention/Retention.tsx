@@ -1,5 +1,5 @@
 import { Column, Grid, Icon, Row, Text } from '@umami/react-zen';
-import { differenceInCalendarDays } from 'date-fns';
+import { addDays, addMonths, addWeeks, differenceInCalendarDays } from 'date-fns';
 import type { ReactNode } from 'react';
 import { LoadingPanel } from '@/components/common/LoadingPanel';
 import { Panel } from '@/components/common/Panel';
@@ -7,24 +7,55 @@ import { useLocale, useMessages, useRetentionQuery } from '@/components/hooks';
 import { Users } from '@/components/icons';
 import { formatDate, parseBackendDate } from '@/lib/date';
 import { formatLongNumber } from '@/lib/format';
+import type { RetentionUnit } from '@/queries/sql/retention/getRetention';
 
 const DAYS = [1, 2, 3, 4, 5, 6, 7, 14, 21, 28];
+
+/** Gmoon: the columns shown for each period of a cohort. */
+const PERIODS: Record<RetentionUnit, number[]> = {
+  day: DAYS,
+  week: [1, 2, 3, 4, 5, 6, 7, 8, 10, 12],
+  month: [1, 2, 3, 4, 5, 6, 7, 8, 9, 12],
+};
+
+const PERIOD_START = { day: addDays, week: addWeeks, month: addMonths };
 
 export interface RetentionProps {
   websiteId: string;
   startDate: Date;
   endDate: Date;
   days?: number[];
+  unit?: RetentionUnit;
+  startEvent?: string;
+  returnEvent?: string;
 }
 
-export function Retention({ websiteId, days = DAYS, startDate, endDate }: RetentionProps) {
+export function Retention({
+  websiteId,
+  unit = 'day',
+  days = PERIODS[unit],
+  startDate,
+  endDate,
+  startEvent,
+  returnEvent,
+}: RetentionProps) {
   const { t, labels } = useMessages();
   const { locale } = useLocale();
   const { data, error, isLoading } = useRetentionQuery({
     websiteId,
     startDate,
     endDate,
+    retentionUnit: unit,
+    startEvent,
+    returnEvent,
   });
+  const today = new Date();
+  // A period is shown once it has started: until then nobody can have come back in it.
+  const started = (cohortDate: Date, period: number) =>
+    differenceInCalendarDays(today, PERIOD_START[unit](cohortDate, period)) >= 0;
+  const periodLabel = t(
+    unit === 'week' ? labels.week : unit === 'month' ? labels.month : labels.day,
+  );
 
   const rows =
     data?.reduce((arr: any[], row: { date: any; visitors: any; day: any }) => {
@@ -50,10 +81,10 @@ export function Retention({ websiteId, days = DAYS, startDate, endDate }: Retent
   const maxPercentage = Math.max(
     0,
     ...rows.flatMap(({ date, records }) => {
-      const maxDay = differenceInCalendarDays(endDate, parseBackendDate(date));
+      const cohortDate = parseBackendDate(date);
 
       return records
-        .filter(({ day }) => day <= maxDay)
+        .filter(({ day }) => started(cohortDate, day))
         .map(({ percentage }) => Number(percentage) || 0);
     }),
   );
@@ -89,14 +120,13 @@ export function Retention({ websiteId, days = DAYS, startDate, endDate }: Retent
                 {days.map(n => (
                   <Column key={n}>
                     <Text weight="bold" align="center" wrap="nowrap">
-                      {t(labels.day)} {n}
+                      {periodLabel} {n}
                     </Text>
                   </Column>
                 ))}
               </Grid>
               {rows.map(({ date, visitors, records }: any, rowIndex: number) => {
                 const parsedDate = parseBackendDate(date);
-                const maxDay = differenceInCalendarDays(endDate, parsedDate);
                 return (
                   <Grid
                     key={rowIndex}
@@ -107,7 +137,9 @@ export function Retention({ websiteId, days = DAYS, startDate, endDate }: Retent
                     minWidth="100%"
                   >
                     <Column justifyContent="center" gap="1">
-                      <Text weight="bold">{formatDate(parsedDate, 'PP', locale)}</Text>
+                      <Text weight="bold">
+                        {formatDate(parsedDate, unit === 'month' ? 'MMM yyyy' : 'PP', locale)}
+                      </Text>
                       <Row alignItems="center" gap>
                         <Icon>
                           <Users />
@@ -116,7 +148,7 @@ export function Retention({ websiteId, days = DAYS, startDate, endDate }: Retent
                       </Row>
                     </Column>
                     {days.map(day => {
-                      if (day > maxDay) return null;
+                      if (!started(parsedDate, day)) return null;
                       const percentage = records.find(a => a.day === day)?.percentage;
                       return (
                         <Cell

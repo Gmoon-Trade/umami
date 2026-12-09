@@ -1,5 +1,10 @@
 {
   "label": {
+    "week": "Week",
+    "start-event": "Start event",
+    "return-event": "Return event",
+    "any-event": "Any event",
+    "retention-by": "Period",
     "12-hour": "12-hour",
     "24-hour": "24-hour",
     "access-code": "Access code",

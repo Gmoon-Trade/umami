@@ -27,12 +27,16 @@ async function relationalQuery(
   websiteId: string,
   filters: QueryFilters,
 ): Promise<WebsiteStatsData[]> {
-  const { getTimestampDiffSQL, parseFilters, rawQuery } = prisma;
+  const { getTimestampDiffSQL, getUserKeySQL, parseFilters, rawQuery } = prisma;
+  // Gmoon: a visitor is a user (the wallet behind a session, or the session itself), so the session is always joined.
   const { filterQuery, joinSessionQuery, cohortQuery, excludeBounceQuery, queryParams } =
-    parseFilters({
-      ...filters,
-      websiteId,
-    });
+    parseFilters(
+      {
+        ...filters,
+        websiteId,
+      },
+      { joinSession: true },
+    );
 
   const { excludeBounce } = filters;
   const hasEventFilters =
@@ -44,7 +48,7 @@ async function relationalQuery(
       `
       select
         cast(coalesce(sum(t.c), 0) as bigint) as "pageviews",
-        count(distinct t.session_id) as "visitors",
+        count(distinct t.user_key) as "visitors",
         count(distinct t.visit_id) as "visits",
         ${excludeBounce ? '0' : 'coalesce(sum(case when t.c = 1 and t.has_custom_event = 0 then 1 else 0 end), 0)'} as "bounces",
         cast(coalesce(sum(${getTimestampDiffSQL('t.min_time', 't.max_time')}), 0) as bigint) as "totaltime"
@@ -52,6 +56,7 @@ async function relationalQuery(
         select
           website_event.session_id,
           website_event.visit_id,
+          ${getUserKeySQL('session')} as user_key,
           sum(case when website_event.event_type NOT IN (2, 5) then 1 else 0 end) as "c",
           min(case when website_event.event_type NOT IN (2, 5) then website_event.created_at end) as "min_time",
           max(case when website_event.event_type NOT IN (2, 5) then website_event.created_at end) as "max_time",
@@ -64,7 +69,7 @@ async function relationalQuery(
           and website_event.created_at between {{startDate}} and {{endDate}}
           and website_event.event_type != ${EVENT_TYPE.performance}
           ${filterQuery}
-        group by 1, 2
+        group by 1, 2, 3
         having sum(case when website_event.event_type NOT IN (2, 5) then 1 else 0 end) > 0
       ) as t
       `,
@@ -94,7 +99,7 @@ async function relationalQuery(
     `
     select
       cast(coalesce(sum(t.c), 0) as bigint) as "pageviews",
-      count(distinct t.session_id) as "visitors",
+      count(distinct t.user_key) as "visitors",
       count(distinct t.visit_id) as "visits",
       ${bounceQuery} as "bounces",
       cast(coalesce(sum(${getTimestampDiffSQL('t.min_time', 't.max_time')}), 0) as bigint) as "totaltime"
@@ -102,6 +107,7 @@ async function relationalQuery(
       select
         website_event.session_id,
         website_event.visit_id,
+        ${getUserKeySQL('session')} as user_key,
         count(*) as "c",
         min(website_event.created_at) as "min_time",
         max(website_event.created_at) as "max_time"
@@ -113,7 +119,7 @@ async function relationalQuery(
         and website_event.created_at between {{startDate}} and {{endDate}}
         and website_event.event_type NOT IN (2, 5)
         ${filterQuery}
-      group by 1, 2
+      group by 1, 2, 3
     ) as t
     ${visitEventsJoin}
     `,
@@ -165,14 +171,18 @@ async function clickhouseQuery(
         ${filterQuery}
       group by session_id, visit_id
     ) as t
-    ${excludeBounce ? '' : `left join (
+    ${
+      excludeBounce
+        ? ''
+        : `left join (
       select session_id, visit_id, toUInt8(1) as has_custom_event
       from website_event
       where website_id = {websiteId:UUID}
         and created_at between {startDate:DateTime64} and {endDate:DateTime64}
         and event_type = ${EVENT_TYPE.customEvent}
       group by session_id, visit_id
-    ) as e using (session_id, visit_id)`};
+    ) as e using (session_id, visit_id)`
+    };
     `;
   } else {
     sql = `

@@ -17,18 +17,22 @@ export async function getWeeklyTraffic(
 
 async function relationalQuery(websiteId: string, filters: QueryFilters) {
   const { timezone = 'utc' } = filters;
-  const { rawQuery, getDateWeeklySQL, parseFilters } = prisma;
+  const { rawQuery, getDateWeeklySQL, getUserKeySQL, parseFilters } = prisma;
+  // Gmoon: a visitor is a user (the wallet behind a session, or the session itself), so the session is always joined.
   const { filterQuery, joinSessionQuery, cohortQuery, excludeBounceQuery, queryParams } =
-    parseFilters({
-      ...filters,
-      websiteId,
-    });
+    parseFilters(
+      {
+        ...filters,
+        websiteId,
+      },
+      { joinSession: true },
+    );
 
   return rawQuery(
     `
     select
       ${getDateWeeklySQL('website_event.created_at', timezone)} as time,
-      count(distinct website_event.session_id) as value
+      count(distinct ${getUserKeySQL('session')}) as value
     from website_event
     ${cohortQuery}
     ${excludeBounceQuery}

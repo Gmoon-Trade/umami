@@ -20,6 +20,7 @@ vi.mock('@/lib/prisma', () => ({
   default: {
     rawQuery: prismaRawQuery,
     parseFilters: prismaParseFilters,
+    getUserKeySQL: (alias: string) => `coalesce(${alias}.distinct_id, ${alias}.session_id::text)`,
   },
 }));
 

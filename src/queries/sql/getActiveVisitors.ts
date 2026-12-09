@@ -16,15 +16,18 @@ export async function getActiveVisitors(
 }
 
 async function relationalQuery(websiteId: string) {
-  const { rawQuery } = prisma;
+  const { getUserKeySQL, rawQuery } = prisma;
   const startDate = subMinutes(new Date(), 5);
 
+  // Gmoon: a visitor is a user (the wallet behind a session, or the session itself).
   const result = await rawQuery(
     `
-    select count(distinct session_id) as "visitors"
+    select count(distinct ${getUserKeySQL('session')}) as "visitors"
     from website_event
-    where website_id = {{websiteId::uuid}}
-    and created_at >= {{startDate}}
+    join session on session.session_id = website_event.session_id
+      and session.website_id = website_event.website_id
+    where website_event.website_id = {{websiteId::uuid}}
+    and website_event.created_at >= {{startDate}}
     `,
     { websiteId, startDate },
     FUNCTION_NAME,

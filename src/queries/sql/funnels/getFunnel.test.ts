@@ -28,6 +28,7 @@ vi.mock('@/lib/prisma', () => ({
     rawQuery: prismaRawQuery,
     parseFilters: prismaParseFilters,
     getAddIntervalQuery,
+    getUserKeySQL: (alias: string) => `coalesce(${alias}.distinct_id, ${alias}.session_id::text)`,
   },
 }));
 
@@ -98,9 +99,10 @@ describe('getFunnel postgres branch', () => {
 
     expect(query).toContain('WITH level1 AS');
     expect(query).toContain(', level2 AS');
-    expect(query).toContain('select 1 as level, count(distinct(session_id)) as count from level1');
+    // Gmoon: steps are counted by user (wallet or session), not by session.
+    expect(query).toContain('select 1 as level, count(distinct(user_key)) as count from level1');
     expect(query).toContain('union ');
-    expect(query).toContain('select 2 as level, count(distinct(session_id)) as count from level2');
+    expect(query).toContain('select 2 as level, count(distinct(user_key)) as count from level2');
     expect(query).toContain('ORDER BY level');
     // step values become positional params keyed by index
     expect(params).toMatchObject({ 0: '/home', 1: '/checkout' });

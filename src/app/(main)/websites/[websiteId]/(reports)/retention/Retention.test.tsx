@@ -7,7 +7,7 @@ const mockData = [
   { date: '2026-10-01T00:00:00Z', day: 1, percentage: 9.02 },
   { date: '2026-10-02T00:00:00Z', day: 0, visitors: 4120 },
   { date: '2026-10-02T00:00:00Z', day: 1, percentage: 8.5 },
-  // Cohort near endDate (Oct 31): maxDay should be 31 - 30 = 1 day
+  // Cohort a day before today (Oct 31): Day 1 has started, Day 2 has not
   { date: '2026-10-30T00:00:00Z', day: 0, visitors: 500 },
   { date: '2026-10-30T00:00:00Z', day: 1, percentage: 15.0 },
   { date: '2026-10-30T00:00:00Z', day: 2, percentage: 5.0 },
@@ -39,13 +39,17 @@ let savedTz: string | undefined;
 beforeEach(() => {
   savedTz = process.env.TZ;
   process.env.TZ = 'America/New_York';
+  // Gmoon: periods show up to today, not to the end of the range; today is pinned to the last day of the data.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 9, 31, 12));
 });
 
 afterEach(() => {
   process.env.TZ = savedTz;
+  vi.useRealTimers();
 });
 
-test('renders cohort dates and respects maxDay in timezones west of UTC', () => {
+test('renders cohort dates and hides periods that have not started, west of UTC', () => {
   render(
     <Retention
       websiteId="website-1"
@@ -70,7 +74,7 @@ test('renders cohort dates and respects maxDay in timezones west of UTC', () => 
   expect(screen.getByText('9.02%')).toBeInTheDocument();
   expect(screen.getByText('8.50%')).toBeInTheDocument();
 
-  // maxDay check: Oct 30 cohort has maxDay = 1 (Oct 31 - Oct 30), so Day 1 (15.00%) renders, but Day 2 is > maxDay and must not render
+  // Oct 30 cohort: Day 1 (Oct 31, today) renders, Day 2 (Nov 1) has not started and must not render
   expect(screen.getByText('15.00%')).toBeInTheDocument();
   expect(screen.queryByText('5.00%')).not.toBeInTheDocument();
 });

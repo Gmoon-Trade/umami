@@ -4,6 +4,7 @@ import { type CollectionCache, resolveIdentifiedSession } from '@/lib/collection
 import { CACHE_TOKEN_TYPE, COLLECTION_TYPE, EVENT_TYPE, FIELD_LENGTH } from '@/lib/constants';
 import { hash, secret } from '@/lib/crypto';
 import { getClientInfo, hasBlockedIp } from '@/lib/detect';
+import { normalizeDistinctId } from '@/lib/distinct-id';
 import { truncateString } from '@/lib/format';
 import { createToken, parseToken } from '@/lib/jwt';
 import { fetchWebsite } from '@/lib/load';
@@ -104,7 +105,8 @@ export async function POST(request: Request) {
     }
 
     const createdAt = timestamp !== undefined ? new Date(timestamp * 1000) : new Date();
-    const distinctId = truncateString(id, FIELD_LENGTH.distinctId);
+    // Gmoon: a wallet address is one user whatever its letter case (checksummed 0xAb.. and 0xab.. are one wallet).
+    const distinctId = truncateString(normalizeDistinctId(id), FIELD_LENGTH.distinctId);
 
     const { sessionId, visitId, iat, sessionDrift } = await resolveIdentifiedSession({
       websiteId,

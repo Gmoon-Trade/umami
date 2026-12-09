@@ -1,5 +1,5 @@
 import clickhouse from '@/lib/clickhouse';
-import { EVENT_COLUMNS, FILTER_COLUMNS, SESSION_COLUMNS } from '@/lib/constants';
+import { EVENT_COLUMNS, FILTER_COLUMNS } from '@/lib/constants';
 import { CLICKHOUSE, PRISMA, runQuery } from '@/lib/db';
 import prisma from '@/lib/prisma';
 import type { QueryFilters } from '@/lib/types';
@@ -28,7 +28,8 @@ async function relationalQuery(
 ) {
   const { type, limit = 500, offset = 0 } = parameters;
   let column = FILTER_COLUMNS[type] || type;
-  const { parseFilters, rawQuery } = prisma;
+  const { getUserKeySQL, parseFilters, rawQuery } = prisma;
+  // Gmoon: a visitor is a user (the wallet behind a session, or the session itself), so the session is always joined.
   const { filterQuery, joinSessionQuery, cohortQuery, excludeBounceQuery, queryParams } =
     parseFilters(
       {
@@ -36,7 +37,7 @@ async function relationalQuery(
         websiteId,
       },
       {
-        joinSession: SESSION_COLUMNS.includes(type),
+        joinSession: true,
       },
     );
   const includeCountry = column === 'city' || column === 'region';
@@ -49,7 +50,7 @@ async function relationalQuery(
     `
     select 
       ${column} x,
-      count(distinct website_event.session_id) y
+      count(distinct ${getUserKeySQL('session')}) y
       ${includeCountry ? ', country' : ''}
     from website_event
     ${cohortQuery}
