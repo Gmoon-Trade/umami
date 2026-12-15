@@ -198,6 +198,8 @@ export type UmamiConfig = {
   autoPageview?: boolean;
   doNotTrack?: boolean;
   excludeSearch?: boolean;
+  /** Gmoon: query parameters left out of the URL, so changing only them is not a new page view. */
+  excludeParams?: string | string[];
   excludeHash?: boolean;
   domains?: string | string[];
   tag?: string;

@@ -902,3 +902,67 @@ test('navigations in a row make one page view of the last URL, referred by the p
     ['/b', '/a'],
   ]);
 });
+
+test('excluded query parameters are left out, so changing only them is not a page view', async () => {
+  window.history.pushState = History.prototype.pushState;
+  window.history.replaceState = History.prototype.replaceState;
+  window.history.replaceState({}, '', '/coin-creation?step=1&utm_source=x');
+  const script = document.createElement('script');
+  script.src = 'https://analytics.example.com/script.js';
+  script.dataset.websiteId = 'exclude-params-site';
+  script.dataset.excludeParams = 'step, other';
+  Object.defineProperties(document, {
+    currentScript: { configurable: true, value: script },
+    readyState: { configurable: true, value: 'complete' },
+  });
+  const fetchMock = vi.fn().mockResolvedValue({ json: vi.fn().mockResolvedValue({}) });
+  vi.stubGlobal('fetch', fetchMock);
+  await import('./index');
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  const settle = () => new Promise(resolve => setTimeout(resolve, 400));
+
+  window.history.pushState({}, '', '/coin-creation?step=2&utm_source=x');
+  await settle();
+  window.history.pushState({}, '', '/coin-creation?step=3&utm_source=x');
+  await settle();
+  window.history.pushState({}, '', '/token/0xabc');
+  await settle();
+
+  // Trackers loaded by earlier tests may still send; only this site's views count.
+  const urls = fetchMock.mock.calls
+    .map(([, init]) => JSON.parse(init.body).payload)
+    .filter(({ website }) => website === 'exclude-params-site')
+    .map(({ url }) => {
+      const u = new URL(url);
+      return `${u.pathname}${u.search}`;
+    });
+  expect(urls).toEqual(['/coin-creation?utm_source=x', '/token/0xabc']);
+});
+
+test('a browser driven by a program (navigator.webdriver) sends nothing', async () => {
+  const script = document.createElement('script');
+  script.src = 'https://analytics.example.com/script.js';
+  script.dataset.websiteId = 'webdriver-site';
+  Object.defineProperties(document, {
+    currentScript: { configurable: true, value: script },
+    readyState: { configurable: true, value: 'complete' },
+  });
+  Object.defineProperty(window.navigator, 'webdriver', { configurable: true, value: true });
+  const fetchMock = vi.fn().mockResolvedValue({ json: vi.fn().mockResolvedValue({}) });
+  vi.stubGlobal('fetch', fetchMock);
+
+  try {
+    await import('./index');
+    await (window as Window & { umami?: { track: (name: string) => Promise<void> } }).umami?.track(
+      'buy_tx_confirmed',
+    );
+    await new Promise(resolve => setTimeout(resolve, 400));
+
+    const sent = fetchMock.mock.calls
+      .map(([, init]) => JSON.parse(init.body).payload)
+      .filter(({ website }) => website === 'webdriver-site');
+    expect(sent).toEqual([]);
+  } finally {
+    delete (window.navigator as Navigator & { webdriver?: boolean }).webdriver;
+  }
+});

@@ -216,6 +216,8 @@ export type UmamiConfig = {
   autoPageview?: boolean;
   doNotTrack?: boolean;
   excludeSearch?: boolean;
+  /** Gmoon: query parameters left out of the URL, so changing only them is not a new page view. */
+  excludeParams?: string | string[];
   excludeHash?: boolean;
   domains?: string | string[];
   tag?: string;
@@ -308,6 +310,10 @@ type MetricEntry = PerformanceEntry & {
   const autoTrack = config('auto-track') !== _false;
   const dnt = config('do-not-track') === _true;
   const excludeSearch = config('exclude-search') === _true;
+  const excludeParams = (config('exclude-params') || '')
+    .split(',')
+    .map(n => n.trim())
+    .filter(Boolean);
   const excludeHash = config('exclude-hash') === _true;
   const domain = config('domains') || '';
   const credentials = (config('fetch-credentials') || 'omit') as RequestCredentials;
@@ -335,6 +341,10 @@ type MetricEntry = PerformanceEntry & {
     try {
       const u = new URL(raw, location.href);
       if (excludeSearch) u.search = '';
+      // Only when one is present: deleting re-encodes the whole query.
+      if (excludeParams.some(name => u.searchParams.has(name))) {
+        for (const name of excludeParams) u.searchParams.delete(name);
+      }
       if (excludeHash) u.hash = '';
       return u.toString();
     } catch {
@@ -463,8 +473,14 @@ type MetricEntry = PerformanceEntry & {
 
   /* Tracking functions */
 
+  // Gmoon: a browser driven by a program (Puppeteer, Playwright, Selenium set navigator.webdriver) is a bot; such
+  // scanners run real Chrome, so the server's user agent check lets them through.
+  const automated = () =>
+    (window.navigator as Navigator & { webdriver?: boolean }).webdriver === true;
+
   const trackingDisabled = () =>
     disabled ||
+    automated() ||
     !website ||
     localStorage?.getItem('umami.disabled') ||
     (window.name === 'umami.disabled' && top !== window) ||
