@@ -1,27 +1,11 @@
-import {
-  AlignEndHorizontal,
-  Bug,
-  ChartPie,
-  Clock,
-  Eye,
-  Flame,
-  Megaphone,
-  Search,
-  Sheet,
-  Tag,
-  UserPlus,
-  Video,
-  Wallet,
-} from '@/components/icons';
-import { Funnel, Gauge, Lightning, Magnet, Money, Network, Path, Target } from '@/components/svg';
-import { useConfig } from './useConfig';
+import { Eye, Wallet } from '@/components/icons';
+import { Funnel, Lightning, Magnet, Path } from '@/components/svg';
 import { useMessages } from './useMessages';
 import { useNavigation } from './useNavigation';
 
 export function useWebsiteNavItems(websiteId: string) {
   const { t, labels } = useMessages();
   const { pathname, renderUrl } = useNavigation();
-  const config = useConfig();
   const resetParams = {
     search: undefined,
     page: undefined,
@@ -37,6 +21,9 @@ export function useWebsiteNavItems(websiteId: string) {
       excludeBounce: undefined,
     });
 
+  // Gmoon: only what the team uses, Formo style. Compare, Breakdown, Goals, Replays, Heatmaps, Segments, Cohorts, UTM,
+  // Revenue, Attribution, Realtime, Performance and Errors are out of the menu: the overview panels and the sections
+  // below answer their questions with wallets and first-touch sources. The pages still open by their links.
   const items = [
     {
       label: t(labels.traffic),
@@ -53,53 +40,29 @@ export function useWebsiteNavItems(websiteId: string) {
           icon: <Lightning />,
           path: renderPath('/events'),
         },
-        // Gmoon: no Sessions item. Its sessions are device + IP + month, so one person is many rows;
-        // people are in Users (wallets). The page still opens by its link.
+      ],
+    },
+    {
+      label: t(labels.audience),
+      items: [
+        // Users are wallets, each with every session on every device. No Sessions item: its sessions are
+        // device + IP + month, so one person is many rows.
         {
-          id: 'compare',
-          label: t(labels.compare),
-          icon: <AlignEndHorizontal />,
-          path: renderPath('/compare'),
+          id: 'users',
+          label: t(labels.users),
+          icon: <Wallet />,
+          path: renderPath('/users'),
         },
-        {
-          id: 'breakdown',
-          label: t(labels.breakdown),
-          icon: <Sheet />,
-          path: renderPath('/breakdown'),
-        },
-        // Google Search Console is a Cloud integration.
-        ...(config?.cloudMode
-          ? [
-              {
-                id: 'search-console',
-                label: t('searchConsole.searches'),
-                icon: <Search />,
-                path: renderPath('/search-console'),
-              },
-            ]
-          : []),
       ],
     },
     {
       label: t(labels.behavior),
       items: [
         {
-          id: 'goals',
-          label: t(labels.goals),
-          icon: <Target />,
-          path: renderPath('/goals'),
-        },
-        {
           id: 'funnel',
           label: t(labels.funnels),
           icon: <Funnel />,
           path: renderPath('/funnels'),
-        },
-        {
-          id: 'journeys',
-          label: t(labels.journeys),
-          icon: <Path />,
-          path: renderPath('/journeys'),
         },
         {
           id: 'retention',
@@ -108,97 +71,10 @@ export function useWebsiteNavItems(websiteId: string) {
           path: renderPath('/retention'),
         },
         {
-          id: 'replays',
-          label: t(labels.replays),
-          icon: <Video />,
-          path: renderPath('/replays'),
-        },
-        {
-          id: 'heatmaps',
-          label: t(labels.heatmaps),
-          icon: <Flame />,
-          path: renderPath('/heatmaps'),
-        },
-      ],
-    },
-    {
-      label: t(labels.audience),
-      items: [
-        // Gmoon: users are wallets, each with every session on every device.
-        {
-          id: 'users',
-          label: t(labels.users),
-          icon: <Wallet />,
-          path: renderPath('/users'),
-        },
-        {
-          id: 'segments',
-          label: t(labels.segments),
-          icon: <ChartPie />,
-          path: renderPath('/segments'),
-        },
-        {
-          id: 'cohorts',
-          label: t(labels.cohorts),
-          icon: <UserPlus />,
-          path: renderPath('/cohorts'),
-        },
-      ],
-    },
-    {
-      label: t(labels.growth),
-      items: [
-        // Google Ads is a Cloud integration.
-        ...(config?.cloudMode
-          ? [
-              {
-                id: 'google-ads',
-                label: t('googleAds.ads'),
-                icon: <Megaphone />,
-                path: renderPath('/google-ads'),
-              },
-            ]
-          : []),
-        {
-          id: 'utm',
-          label: t(labels.utm),
-          icon: <Tag />,
-          path: renderPath('/utm'),
-        },
-        {
-          id: 'revenue',
-          label: t(labels.revenue),
-          icon: <Money />,
-          path: renderPath('/revenue'),
-        },
-        {
-          id: 'attribution',
-          label: t(labels.attribution),
-          icon: <Network />,
-          path: renderPath('/attribution'),
-        },
-      ],
-    },
-    {
-      label: t(labels.monitoring),
-      items: [
-        {
-          id: 'realtime',
-          label: t(labels.realtime),
-          icon: <Clock />,
-          path: renderPath('/realtime'),
-        },
-        {
-          id: 'performance',
-          label: t(labels.performance),
-          icon: <Gauge />,
-          path: renderPath('/performance'),
-        },
-        {
-          id: 'errors',
-          label: t('errorTracking.title'),
-          icon: <Bug />,
-          path: renderPath('/errors'),
+          id: 'journeys',
+          label: t(labels.journeys),
+          icon: <Path />,
+          path: renderPath('/journeys'),
         },
       ],
     },
