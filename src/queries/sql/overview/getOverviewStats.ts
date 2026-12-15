@@ -424,6 +424,14 @@ export async function getOverviewTable(
   return rows.map(({ x, y }) => ({ x: x ?? '', y: Number(y ?? 0) }));
 }
 
+/**
+ * A page by its first level: every coin page is one row /token/*, every profile /profile/*. Which coin or profile
+ * does not matter in the overview, only that people went there. A page without a deeper level stays as it is.
+ */
+function firstLevel(column: string) {
+  return `regexp_replace(coalesce(${column}, ''), '^(/[^/]+)/.+$', '\\1/*')`;
+}
+
 function getTableRows(
   type: OverviewTableType,
   getUserKeySQL: (alias: string) => string,
@@ -433,7 +441,7 @@ function getTableRows(
 
   switch (type) {
     case 'path':
-      return { column: `coalesce(e.url_path, '')` };
+      return { column: firstLevel(`e.url_path`) };
     case 'entry':
     case 'exit':
       // The first or last page of each visit in the range; every event of the visit counts for it. Custom events
@@ -446,7 +454,7 @@ function getTableRows(
           from events
           group by 1, 2`,
         join: byVisit,
-        column: `coalesce(g.value, '')`,
+        column: firstLevel('g.value'),
       };
     case 'country':
     case 'device':

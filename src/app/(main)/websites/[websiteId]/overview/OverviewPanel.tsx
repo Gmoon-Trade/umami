@@ -150,6 +150,11 @@ function OverviewTable({
 function RowLabel({ type, label, data }: { type: OverviewTableType; label: string; data: any }) {
   const { t, labels } = useMessages();
 
+  // A first-level group (/token/*) is many pages: no single page to filter by.
+  if (label?.endsWith('/*')) {
+    return <Text truncate>{label}</Text>;
+  }
+
   if (FILTERABLE.includes(type)) {
     return <MetricLabel type={type} data={data} />;
   }
