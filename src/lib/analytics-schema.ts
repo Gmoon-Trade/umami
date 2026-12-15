@@ -47,11 +47,12 @@ export function analyticsSchema<T extends z.ZodRawShape>(shape: T) {
 export const journeyQuerySchema = analyticsSchema(
   journeyReportSchema.shape.parameters.omit({ startDate: true, endDate: true }).shape,
 );
-// Gmoon: retention by period and by the events that start a cohort and count as coming back.
+// Gmoon: retention by period and by the events that start a cohort and count as coming back
+// (returnEvent: one event name, or several separated by commas).
 export const retentionQuerySchema = analyticsSchema({
   retentionUnit: z.enum(['day', 'week', 'month']).optional(),
   startEvent: z.string().max(50).optional(),
-  returnEvent: z.string().max(50).optional(),
+  returnEvent: z.string().max(1000).optional(),
 });
 export const breakdownQuerySchema = analyticsSchema({
   fields: jsonQuery(breakdownReportSchema.shape.parameters.shape.fields),

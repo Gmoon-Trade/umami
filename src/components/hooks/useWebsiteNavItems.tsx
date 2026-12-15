@@ -9,9 +9,9 @@ import {
   Search,
   Sheet,
   Tag,
-  User,
   UserPlus,
   Video,
+  Wallet,
 } from '@/components/icons';
 import { Funnel, Gauge, Lightning, Magnet, Money, Network, Path, Target } from '@/components/svg';
 import { useConfig } from './useConfig';
@@ -53,12 +53,8 @@ export function useWebsiteNavItems(websiteId: string) {
           icon: <Lightning />,
           path: renderPath('/events'),
         },
-        {
-          id: 'sessions',
-          label: t(labels.sessions),
-          icon: <User />,
-          path: renderPath('/sessions'),
-        },
+        // Gmoon: no Sessions item. Its sessions are device + IP + month, so one person is many rows;
+        // people are in Users (wallets). The page still opens by its link.
         {
           id: 'compare',
           label: t(labels.compare),
@@ -128,6 +124,13 @@ export function useWebsiteNavItems(websiteId: string) {
     {
       label: t(labels.audience),
       items: [
+        // Gmoon: users are wallets, each with every session on every device.
+        {
+          id: 'users',
+          label: t(labels.users),
+          icon: <Wallet />,
+          path: renderPath('/users'),
+        },
         {
           id: 'segments',
           label: t(labels.segments),

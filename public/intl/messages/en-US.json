@@ -1,8 +1,11 @@
 {
   "label": {
+    "wallet": "Wallet",
+    "activated": "Activated",
     "week": "Week",
     "start-event": "Start event",
     "return-event": "Return event",
+    "key-actions": "Key actions",
     "any-event": "Any event",
     "retention-by": "Period",
     "12-hour": "12-hour",

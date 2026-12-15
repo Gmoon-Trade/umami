@@ -66,4 +66,7 @@ export * from './sessions/saveSessionData';
 export * from './sessions/saveSessionLink';
 export * from './sessions/tryClaimAnonymousSession';
 export * from './sessions/updateSession';
+export * from './users/getUserDetails';
+export * from './users/getWebsiteUser';
+export * from './users/getWebsiteUsers';
 export * from './utm/getUTM';

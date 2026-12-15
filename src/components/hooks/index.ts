@@ -96,6 +96,8 @@ export * from './queries/useWebsiteSessionsQuery';
 export * from './queries/useWebsiteSharesQuery';
 export * from './queries/useWebsiteStatsQuery';
 export * from './queries/useWebsitesQuery';
+export * from './queries/useWebsiteUserQuery';
+export * from './queries/useWebsiteUsersQuery';
 export * from './queries/useWebsiteValuesQuery';
 export * from './queries/useWeeklyTrafficQuery';
 // Regular hooks

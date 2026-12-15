@@ -30,6 +30,7 @@ async function relationalQuery(websiteId: string, sessionIds: string[], filters:
       event_type as "eventType",
       event_name as "eventName",
       visit_id as "visitId",
+      session_id as "sessionId",
       hostname,
       EXISTS (select 1
               from event_data d
@@ -64,6 +65,7 @@ async function clickhouseQuery(websiteId: string, sessionIds: string[], filters:
       event_type as eventType,
       event_name as eventName,
       visit_id as visitId,
+      session_id as sessionId,
       hostname,
       event_id IN (select event_id
                    from event_data

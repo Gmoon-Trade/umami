@@ -13,7 +13,7 @@ export interface RetentionParameters {
   retentionUnit?: RetentionUnit;
   /** Gmoon: the event that puts a user into a cohort, the first time ever; any event when empty. */
   startEvent?: string;
-  /** Gmoon: the event that counts as coming back; any event when empty. */
+  /** Gmoon: the events that count as coming back, names separated by commas; any event when empty. */
   returnEvent?: string;
 }
 
@@ -76,7 +76,13 @@ async function relationalQuery(
 
   const periodStart = (column: string) => `date_trunc('${unit}', ${column} at time zone '${tz}')`;
   const startEventQuery = startEvent ? 'and website_event.event_name = {{startEvent}}' : '';
-  const returnEventQuery = returnEvent ? 'and later_event.event_name = {{returnEvent}}' : '';
+  const returnEvents = (returnEvent ?? '')
+    .split(',')
+    .map(name => name.trim())
+    .filter(Boolean);
+  const returnEventQuery = returnEvents.length
+    ? 'and later_event.event_name = any({{returnEvents}}::varchar[])'
+    : '';
 
   return rawQuery(
     `
@@ -142,7 +148,7 @@ async function relationalQuery(
     from period_counts
     join cohort_size on cohort_size.cohort_date = period_counts.cohort_date
     order by 1, 2`,
-    { ...queryParams, startEvent, returnEvent },
+    { ...queryParams, startEvent, returnEvents },
   );
 }
 
