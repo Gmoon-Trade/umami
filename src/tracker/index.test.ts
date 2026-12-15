@@ -858,3 +858,47 @@ test('records LCP and FCP relative to activation for a prerendered page', async 
 
   expect(perfPayload).toMatchObject({ fcp: 0, lcp: 300 });
 });
+
+test('navigations in a row make one page view of the last URL, referred by the page before them', async () => {
+  // Trackers loaded by earlier tests keep their history hooks: back to the browser's own methods.
+  window.history.pushState = History.prototype.pushState;
+  window.history.replaceState = History.prototype.replaceState;
+  window.history.replaceState({}, '', '/start');
+  const script = document.createElement('script');
+  script.src = 'https://analytics.example.com/script.js';
+  script.dataset.websiteId = 'website-id';
+  Object.defineProperties(document, {
+    currentScript: { configurable: true, value: script },
+    readyState: { configurable: true, value: 'complete' },
+  });
+  const fetchMock = vi.fn().mockResolvedValue({ json: vi.fn().mockResolvedValue({}) });
+  vi.stubGlobal('fetch', fetchMock);
+  await import('./index');
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  const views = () =>
+    fetchMock.mock.calls
+      .map(([, init]) => JSON.parse(init.body).payload)
+      .map(({ url, referrer }) => [new URL(url).pathname, referrer]);
+  const settle = () => new Promise(resolve => setTimeout(resolve, 400));
+
+  // An app replacing its entry, then pushing the next page: one view of the last page.
+  window.history.replaceState({}, '', '/');
+  window.history.pushState({}, '', '/token/0xabc');
+  await settle();
+  // Away and back within the delay: no view.
+  window.history.pushState({}, '', '/other');
+  window.history.replaceState({}, '', '/token/0xabc');
+  await settle();
+  // Navigations apart: one view each.
+  window.history.pushState({}, '', '/a');
+  await settle();
+  window.history.pushState({}, '', '/b');
+  await settle();
+
+  expect(views()).toEqual([
+    ['/start', ''],
+    ['/token/0xabc', '/start'],
+    ['/a', '/token/0xabc'],
+    ['/b', '/a'],
+  ]);
+});

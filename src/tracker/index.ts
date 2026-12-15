@@ -384,11 +384,21 @@ type MetricEntry = PerformanceEntry & {
       flushPerformance();
     }
 
-    currentRef = currentUrl;
+    // Gmoon: navigations within the delay (an app replacing the entry, then pushing the next page) make one page view,
+    // of the last URL, with the page before the burst as its referrer. Upstream sent one per navigation, each read at
+    // its timer, so every one of them carried the last URL: duplicates.
+    if (!autoPageview || pageviewTimer === undefined) currentRef = currentUrl;
     currentUrl = normalize(url);
 
-    if (currentUrl !== currentRef && autoPageview) {
-      setTimeout(track, delayDuration);
+    if (autoPageview) {
+      clearTimeout(pageviewTimer);
+      pageviewTimer =
+        currentUrl !== currentRef
+          ? setTimeout(() => {
+              pageviewTimer = undefined;
+              track();
+            }, delayDuration)
+          : undefined;
     }
   };
 
@@ -733,6 +743,7 @@ type MetricEntry = PerformanceEntry & {
 
   let currentUrl = normalize(href);
   let currentRef = normalize(referrer);
+  let pageviewTimer: ReturnType<typeof setTimeout> | undefined;
 
   let initialized = false;
   let disabled = false;
