@@ -9,12 +9,19 @@ export interface WebsiteStatsData {
   visits: number;
   bounces: number;
   totaltime: number;
+  /** Gmoon: wallets seen, confirmed transactions, buy and sell volume in USD. */
+  wallets: number;
+  transactions: number;
+  volume: number;
   comparison: {
     pageviews: number;
     visitors: number;
     visits: number;
     bounces: number;
     totaltime: number;
+    wallets: number;
+    transactions: number;
+    volume: number;
   };
 }
 

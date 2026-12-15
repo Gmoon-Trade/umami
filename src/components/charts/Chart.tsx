@@ -141,14 +141,15 @@ export function Chart({
   }, [chartOptions]);
 
   const handleLegendClick = (item: LegendItem) => {
-    if (onLegendClick && type === 'bar') {
+    if (onLegendClick && (type === 'bar' || type === 'line')) {
       const { datasetIndex } = item;
       const ds = chart.current.data.datasets[datasetIndex];
       onLegendClick(ds.label, !hiddenLabels?.has(ds.label));
       return;
     }
 
-    if (type === 'bar') {
+    // Gmoon: line charts have one dataset per series, like bar charts.
+    if (type === 'bar' || type === 'line') {
       const { datasetIndex } = item;
       const meta = chart.current.getDatasetMeta(datasetIndex);
 

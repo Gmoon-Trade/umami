@@ -1,0 +1,125 @@
+.frame {
+  border: 1px solid var(--zen-border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--zen-surface-sunken);
+}
+
+/* Every cell draws its right and bottom divider; the grid is pushed out 1px so the frame clips the outer ones. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0 -1px -1px 0;
+}
+
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 24px;
+  border-right: 1px solid var(--zen-border);
+  border-bottom: 1px solid var(--zen-border);
+  background: var(--zen-surface-sunken);
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  transition: background-color 0.15s ease;
+}
+
+.card:hover {
+  background: var(--zen-surface-raised);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--zen-fg);
+  outline-offset: -2px;
+}
+
+.selected,
+.selected:hover {
+  background: var(--zen-surface);
+}
+
+.selected::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--zen-primary);
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.label {
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.good {
+  color: var(--zen-status-success);
+  background: var(--zen-status-success-bg);
+}
+
+.bad {
+  color: var(--zen-status-error);
+  background: var(--zen-status-error-bg);
+}
+
+.flat {
+  color: var(--zen-fg-muted);
+  background: var(--zen-surface-raised);
+}
+
+.body {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.value {
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.spark {
+  flex-shrink: 0;
+  color: var(--zen-primary);
+}

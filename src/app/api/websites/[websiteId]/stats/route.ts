@@ -2,7 +2,7 @@ import { getCompareDate } from '@/lib/date';
 import { getQueryFilters, parseRequest } from '@/lib/request';
 import { json, unauthorized } from '@/lib/response';
 import { canViewWebsiteSection } from '@/permissions';
-import { getWebsiteStats } from '@/queries/sql';
+import { getWalletStats, getWebsiteStats } from '@/queries/sql';
 import { analyticsQuerySchema } from '../analytics-schema';
 
 export async function GET(
@@ -23,7 +23,11 @@ export async function GET(
 
   const filters = await getQueryFilters(query, websiteId);
 
-  const data = await getWebsiteStats(websiteId, filters);
+  // Gmoon: wallets, confirmed transactions and trade volume next to Umami's own totals.
+  const [data, wallet] = await Promise.all([
+    getWebsiteStats(websiteId, filters),
+    getWalletStats(websiteId, filters),
+  ]);
 
   const { startDate, endDate } = getCompareDate(
     filters.compare ?? 'prev',
@@ -32,11 +36,11 @@ export async function GET(
     new Date(),
   );
 
-  const comparison = await getWebsiteStats(websiteId, {
-    ...filters,
-    startDate,
-    endDate,
-  });
+  const compareFilters = { ...filters, startDate, endDate };
+  const [comparison, compareWallet] = await Promise.all([
+    getWebsiteStats(websiteId, compareFilters),
+    getWalletStats(websiteId, compareFilters),
+  ]);
 
-  return json({ ...data, comparison });
+  return json({ ...data, ...wallet, comparison: { ...comparison, ...compareWallet } });
 }
