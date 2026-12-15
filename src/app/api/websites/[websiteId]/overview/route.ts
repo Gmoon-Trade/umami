@@ -1,13 +1,17 @@
 import { z } from 'zod';
 import { getQueryFilters, parseRequest } from '@/lib/request';
-import { json, unauthorized } from '@/lib/response';
+import { badRequest, json, unauthorized } from '@/lib/response';
 import { filterParams, withDateRange } from '@/lib/schema';
 import { canViewWebsiteSection } from '@/permissions';
 import {
   getOverviewSeries,
+  getOverviewTable,
   OVERVIEW_BREAKDOWNS,
   OVERVIEW_METRICS,
+  OVERVIEW_TABLE_METRICS,
+  OVERVIEW_TABLE_TYPES,
   type OverviewPoint,
+  type TableMetric,
   UNSPLIT_METRICS,
 } from '@/queries/sql';
 
@@ -16,7 +20,8 @@ const TOP_GROUPS = 5;
 
 /**
  * Gmoon: series for the overview. `metric=all` gives every card's sparkline (no breakdown); a single metric gives
- * the chart, split into the largest groups of `breakdown` plus "other".
+ * the chart, split into the largest groups of `breakdown` plus "other". With `table`, a panel under the chart: the
+ * metric over the whole range per row of that type.
  */
 export async function GET(
   request: Request,
@@ -26,6 +31,8 @@ export async function GET(
     ...filterParams,
     metric: z.enum([...OVERVIEW_METRICS, 'all']),
     breakdown: z.enum(OVERVIEW_BREAKDOWNS).optional(),
+    table: z.enum(OVERVIEW_TABLE_TYPES).optional(),
+    limit: z.coerce.number().int().min(1).max(500).optional(),
   });
 
   const { auth, query, error } = await parseRequest(request, schema);
@@ -41,7 +48,15 @@ export async function GET(
   }
 
   const filters = await getQueryFilters(query, websiteId);
-  const { metric, breakdown = 'none' } = query;
+  const { metric, breakdown = 'none', table, limit } = query;
+
+  if (table) {
+    if (!OVERVIEW_TABLE_METRICS.includes(metric as TableMetric)) {
+      return badRequest({ message: `metric ${metric} has no table` });
+    }
+
+    return json(await getOverviewTable(websiteId, filters, metric as TableMetric, table, limit));
+  }
 
   if (metric === 'all') {
     const series = await Promise.all(

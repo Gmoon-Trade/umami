@@ -34,28 +34,34 @@ function logoOf(name: string) {
 
 /**
  * Gmoon: the logo of a wallet app by the name the front sends in the `wallet` event param (MetaMask, Rabby Wallet...),
- * with the name on hover. An unknown wallet gets a plain wallet icon.
+ * with the name on hover (`tooltip={false}` where the name is already shown). An unknown wallet gets a plain wallet
+ * icon.
  */
-export function WalletIcon({ name }: { name: string }) {
+export function WalletIcon({ name, tooltip = true }: { name: string; tooltip?: boolean }) {
   const logo = logoOf(name);
+  const icon = (
+    <Box style={{ display: 'flex' }}>
+      {logo ? (
+        <img
+          src={`${process.env.basePath || ''}/images/wallet/${logo}`}
+          alt={name}
+          width={16}
+          height={16}
+          style={{ borderRadius: 4 }}
+        />
+      ) : (
+        <Icon size="sm">
+          <Wallet />
+        </Icon>
+      )}
+    </Box>
+  );
+
+  if (!tooltip) return icon;
 
   return (
     <TooltipTrigger delay={0}>
-      <Box style={{ display: 'flex' }}>
-        {logo ? (
-          <img
-            src={`${process.env.basePath || ''}/images/wallet/${logo}`}
-            alt={name}
-            width={16}
-            height={16}
-            style={{ borderRadius: 4 }}
-          />
-        ) : (
-          <Icon size="sm">
-            <Wallet />
-          </Icon>
-        )}
-      </Box>
+      {icon}
       <Tooltip placement="top">{name}</Tooltip>
     </TooltipTrigger>
   );

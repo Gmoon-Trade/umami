@@ -35,7 +35,7 @@ export const websiteStatsValuesSchema = z
     totaltime: z.number(),
     wallets: z.number().meta({ description: 'Gmoon: distinct wallets (distinct IDs) seen.' }),
     transactions: z.number().meta({ description: 'Gmoon: confirmed onchain transactions.' }),
-    volume: z.number().meta({ description: 'Gmoon: buy and sell volume in USD.' }),
+    volume: z.number().meta({ description: 'Gmoon: volume in USD of buys, sells and dev buys.' }),
   })
   .meta({ id: 'WebsiteStatsValues' });
 

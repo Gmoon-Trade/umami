@@ -1,6 +1,6 @@
 import { Column, FloatingTooltip, ListItem, Row, Select, Text, useTheme } from '@umami/react-zen';
 import { colord } from 'colord';
-import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
+import { memo, type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import { Chart } from '@/components/charts/Chart';
 import type { ChartAnnotation } from '@/components/charts/ChartAnnotationMarkers';
 import { LoadingPanel } from '@/components/common/LoadingPanel';
@@ -25,13 +25,7 @@ import { type AnnotationRange, getAnnotationDateRangeValue } from '@/lib/annotat
 import { renderDateLabels } from '@/lib/charts';
 import { getThemeColors } from '@/lib/colors';
 import { CHART_COLORS } from '@/lib/constants';
-import {
-  DATE_FORMATS,
-  DATE_FUNCTIONS,
-  formatDate,
-  generateTimeSeries,
-  parseBackendDate,
-} from '@/lib/date';
+import { DATE_FORMATS, DATE_FUNCTIONS, formatDate, generateTimeSeries } from '@/lib/date';
 import { OVERVIEW_METRICS, UNSPLIT_METRICS } from './metricConfig';
 
 const BREAKDOWNS: { id: OverviewBreakdown; label: string }[] = [
@@ -59,7 +53,8 @@ const TOOLTIP_DATE_FORMATS: Record<string, string> = {
 
 interface TooltipState {
   title: string;
-  rows: { label: string; color: string; value: string }[];
+  /** `share`: the row's part of the bucket total, for split charts. */
+  rows: { label: string; color: string; value: string; share?: string }[];
   total?: string;
 }
 
@@ -93,7 +88,6 @@ export function OverviewChart({
   const { startAt, endAt } = useDateParameters();
   const { router, updateParams } = useNavigation();
   const { colors } = useMemo(() => getThemeColors(theme), [theme]);
-  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
   const config = OVERVIEW_METRICS[metric];
   const unsplit = UNSPLIT_METRICS.includes(metric);
   const { data, isLoading, isFetching, error } = useOverviewSeriesQuery(
@@ -216,50 +210,10 @@ export function OverviewChart({
   const formatRef = useRef(format);
   formatRef.current = format;
 
-  const handleTooltip = useCallback(
-    ({ tooltip: model }: { tooltip: any }) => {
-      if (!model.opacity || !model.dataPoints?.length) {
-        setTooltip(null);
-        return;
-      }
-
-      const points = [...model.dataPoints].reverse();
-      const raw = points[0].raw;
-      const total = points.reduce((sum: number, p: any) => sum + (p.raw?.y ?? 0), 0);
-
-      const next: TooltipState = {
-        title: formatDate(
-          parseBackendDate(raw?.d || raw?.x),
-          TOOLTIP_DATE_FORMATS[unit] ?? 'PPPP',
-          locale,
-        ),
-        rows: points.map((p: any) => ({
-          label: p.dataset.label,
-          color: p.dataset.borderColor,
-          value: formatRef.current(p.raw?.y ?? 0),
-        })),
-        total: !unsplit && points.length > 1 ? formatRef.current(total) : undefined,
-      };
-
-      // Chart.js calls this on every mouse move; a new object each time would re-render for nothing.
-      setTooltip(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
-    },
-    [unit, locale, unsplit],
-  );
-
   const chartOptions: any = useMemo(
     () => ({
       __id: Date.now(),
       interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          enabled: false,
-          mode: 'index',
-          intersect: false,
-          external: handleTooltip,
-        },
-      },
       onClick: (_event: unknown, elements: { index: number }[]) => {
         if (elements.length && drillRef.current) {
           const { add, start } = DATE_FUNCTIONS[unit];
@@ -301,7 +255,7 @@ export function OverviewChart({
         },
       },
     }),
-    [startDate, endDate, unit, locale, colors, unsplit, handleTooltip],
+    [startDate, endDate, unit, locale, colors, unsplit],
   );
 
   const rangeText = `${formatDate(startDate, 'd MMM yyyy', locale)} - ${formatDate(endDate, 'd MMM yyyy', locale)}`;
@@ -346,24 +300,115 @@ export function OverviewChart({
         minHeight="360px"
       >
         {chartData && (
-          <Chart
+          <StackedChart
             key={`${rangeValue}:${metric}:${unsplit ? 'none' : breakdown}`}
-            type="line"
-            chartData={chartData as any}
-            chartOptions={chartOptions}
-            onTooltip={handleTooltip}
+            chartData={chartData}
+            baseOptions={chartOptions}
+            format={format}
+            unit={unit}
+            startDate={startDate}
+            locale={locale}
+            unsplit={unsplit}
             annotations={annotations}
             onAnnotationClick={handleAnnotationClick}
             onAnnotationMoreClick={onAnnotationMoreClick ? handleAnnotationMoreClick : undefined}
             legendActions={legendActions}
-            height="360px"
           />
         )}
       </LoadingPanel>
-      {tooltip && <OverviewTooltip {...tooltip} />}
     </Column>
   );
 }
+
+const MemoChart = memo(Chart);
+
+/**
+ * The canvas and its tooltip. The tooltip state lives here, not in OverviewChart: Chart.js reports the hover on every
+ * mouse move, and re-rendering the whole panel each time rebuilt the chart, which jittered and dropped the tooltip.
+ */
+const StackedChart = memo(function StackedChart({
+  chartData,
+  baseOptions,
+  format,
+  unit,
+  startDate,
+  locale,
+  unsplit,
+  ...props
+}: {
+  chartData: any;
+  baseOptions: any;
+  format: (n: number) => string;
+  unit: string;
+  startDate: Date;
+  locale: string;
+  unsplit: boolean;
+  annotations?: ChartAnnotation[];
+  onAnnotationClick?: (list: ChartAnnotation[]) => void;
+  onAnnotationMoreClick?: (list: ChartAnnotation[]) => void;
+  legendActions?: ReactNode;
+}) {
+  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+
+  const handleTooltip = useCallback(
+    ({ tooltip: model }: { tooltip: any }) => {
+      if (!model.opacity || !model.dataPoints?.length) {
+        setTooltip(null);
+        return;
+      }
+
+      const points = [...model.dataPoints].reverse();
+      // Empty buckets carry only a formatted label, which does not parse back for every unit, so the date comes
+      // from the bucket's position, as in the click-to-zoom.
+      const { add, start } = DATE_FUNCTIONS[unit];
+      const date = add(start(startDate), points[0].dataIndex);
+      const total = points.reduce((sum: number, p: any) => sum + (p.raw?.y ?? 0), 0);
+
+      const next: TooltipState = {
+        title: formatDate(date, TOOLTIP_DATE_FORMATS[unit] ?? 'PPPP', locale),
+        rows: points.map((p: any) => ({
+          label: p.dataset.label,
+          color: p.dataset.borderColor,
+          value: format(p.raw?.y ?? 0),
+          share:
+            !unsplit && points.length > 1
+              ? `${(total ? ((p.raw?.y ?? 0) / total) * 100 : 0).toFixed(1)}%`
+              : undefined,
+        })),
+        total: !unsplit && points.length > 1 ? format(total) : undefined,
+      };
+
+      // Called on every mouse move: keep the same state while the hovered bucket is the same.
+      setTooltip(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    },
+    [unit, locale, unsplit, format, startDate],
+  );
+
+  const chartOptions = useMemo(
+    () => ({
+      ...baseOptions,
+      plugins: {
+        legend: { display: false },
+        tooltip: { enabled: false, mode: 'index', intersect: false, external: handleTooltip },
+      },
+    }),
+    [baseOptions, handleTooltip],
+  );
+
+  return (
+    <>
+      <MemoChart
+        {...props}
+        type="line"
+        chartData={chartData}
+        chartOptions={chartOptions}
+        onTooltip={handleTooltip}
+        height="360px"
+      />
+      {tooltip && <OverviewTooltip {...tooltip} />}
+    </>
+  );
+});
 
 function OverviewTooltip({ title, rows, total }: TooltipState) {
   const { t, labels } = useMessages();
@@ -391,7 +436,12 @@ function OverviewTooltip({ title, rows, total }: TooltipState) {
               />
               <span>{row.label}</span>
             </Row>
-            <span style={{ fontWeight: 600 }}>{row.value}</span>
+            <Row gap="3" alignItems="center">
+              <span style={{ fontWeight: 600 }}>{row.value}</span>
+              {row.share && (
+                <span style={{ opacity: 0.7, minWidth: 44, textAlign: 'right' }}>{row.share}</span>
+              )}
+            </Row>
           </Row>
         ))}
         {total && (

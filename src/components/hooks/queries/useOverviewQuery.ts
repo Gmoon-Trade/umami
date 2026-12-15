@@ -26,6 +26,24 @@ export type OverviewBreakdown =
 
 export type OverviewPoint = { x: string; y: number };
 
+/** What a panel under the chart counts. */
+export type TableMetric = 'visitors' | 'visits' | 'wallets' | 'transactions' | 'volume';
+
+/** The rows a panel lists; sources and the wallet app are first touch (see getOverviewTable). */
+export type OverviewTableType =
+  | 'path'
+  | 'entry'
+  | 'exit'
+  | 'channel'
+  | 'referrer'
+  | 'utm'
+  | 'referral'
+  | 'country'
+  | 'device'
+  | 'os'
+  | 'browser'
+  | 'walletApp';
+
 export type OverviewSparklines = Record<OverviewMetric, OverviewPoint[]>;
 
 export interface OverviewSeries {
@@ -75,4 +93,13 @@ export function useOverviewSeriesQuery(
   breakdown: OverviewBreakdown,
 ) {
   return useOverviewQuery<OverviewSeries>(websiteId, { metric, breakdown });
+}
+
+/** One panel under the chart: the metric over the range per row of `table`. */
+export function useOverviewTableQuery(
+  websiteId: string,
+  metric: TableMetric,
+  table: OverviewTableType,
+) {
+  return useOverviewQuery<OverviewPoint[]>(websiteId, { metric, table, limit: '100' });
 }

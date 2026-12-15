@@ -128,7 +128,7 @@ const AnimatedRow = ({
 
   return (
     <Grid
-      columns={showPercentage ? '1fr 50px 50px' : '1fr 100px'}
+      columns={showPercentage ? 'minmax(0, 1fr) 50px 50px' : 'minmax(0, 1fr) 100px'}
       paddingLeft="2"
       alignItems="center"
       borderRadius
