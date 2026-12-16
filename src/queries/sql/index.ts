@@ -1,4 +1,5 @@
 export * from './activation/getActivation';
+export * from './active/getActiveWallets';
 export * from './breakdown/getBreakdown';
 export * from './events/getEventDataArraySeries';
 export * from './events/getEventDataById';

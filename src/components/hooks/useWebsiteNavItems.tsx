@@ -1,4 +1,4 @@
-import { Eye, Rocket, TriangleAlert, Wallet } from '@/components/icons';
+import { Activity, Eye, Rocket, TriangleAlert, Wallet } from '@/components/icons';
 import { Funnel, Lightning, Magnet, Path } from '@/components/svg';
 import { useMessages } from './useMessages';
 import { useNavigation } from './useNavigation';
@@ -52,6 +52,13 @@ export function useWebsiteNavItems(websiteId: string) {
           label: t(labels.users),
           icon: <Wallet />,
           path: renderPath('/users'),
+        },
+        // Gmoon: DAU / WAU / MAU of wallets, new vs returning, by source and country.
+        {
+          id: 'active',
+          label: t(labels.activeWallets),
+          icon: <Activity />,
+          path: renderPath('/active'),
         },
       ],
     },
