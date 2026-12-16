@@ -541,8 +541,9 @@ function getTableRows(
 }
 
 /**
- * Each user's first visit ever (up to the end of the range): the visit with their earliest page view. A user is a
- * wallet across its sessions, or an anonymous session on its own.
+ * Each user's first visit ever (up to the end of the range): the visit with their earliest event of any kind. Not
+ * only page views: a wallet switched in the extension mid-page is a new user whose first events are custom ones.
+ * A user is a wallet across its sessions, or an anonymous session on its own.
  */
 function firstVisits(getUserKeySQL: (alias: string) => string) {
   return `
@@ -560,7 +561,7 @@ function firstVisits(getUserKeySQL: (alias: string) => string) {
         and session.website_id = website_event.website_id
       where website_event.website_id = {{websiteId::uuid}}
         and website_event.created_at <= {{endDate}}
-        and ${PAGE_EVENTS}
+        and website_event.event_type != ${EVENT_TYPE.performance}
     ) p
     order by user_key, created_at, event_id`;
 }

@@ -89,10 +89,12 @@ function usersQuery() {
       where website_event.website_id = {{websiteId::uuid}}
         and website_event.event_type != ${EVENT_TYPE.performance}
     ),
+    -- The first visit is the user's earliest event of any kind, not only a page view: a wallet switched in the
+    -- extension mid-page becomes a new user whose first events are custom ones (the page view stays with the
+    -- previous wallet).
     firsts as (
       select distinct on (user_key) user_key, created_at as first_at, session_id, visit_id
       from ev
-      where event_type != ${EVENT_TYPE.customEvent}
       order by user_key, created_at, event_id
     ),
     steps as (
@@ -237,7 +239,6 @@ export async function getActivationSpeed(params: ActivationParams) {
           select count(distinct e.visit_id)
           from ev e
           where e.user_key = u.user_key
-            and e.event_type != ${EVENT_TYPE.customEvent}
             and e.created_at <= u.activated_at
         ) as visits,
         exists (
