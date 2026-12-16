@@ -23,7 +23,7 @@ export function useActiveWalletsQuery(
   return useQuery<ActiveWalletsData>({
     queryKey: ['websites:active', { websiteId, startAt, endAt, timezone, mode, breakdown }],
     queryFn: () =>
-      get(`/websites/${websiteId}/active`, { startAt, endAt, timezone, mode, breakdown }),
+      get(`/websites/${websiteId}/active-wallets`, { startAt, endAt, timezone, mode, breakdown }),
     enabled: !!websiteId,
   });
 }

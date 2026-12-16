@@ -55,10 +55,10 @@ export function useWebsiteNavItems(websiteId: string) {
         },
         // Gmoon: DAU / WAU / MAU of wallets, new vs returning, by source and country.
         {
-          id: 'active',
+          id: 'activeWallets',
           label: t(labels.activeWallets),
           icon: <Activity />,
-          path: renderPath('/active'),
+          path: renderPath('/active-wallets'),
         },
       ],
     },
