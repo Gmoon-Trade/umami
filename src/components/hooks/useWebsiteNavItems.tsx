@@ -1,4 +1,4 @@
-import { Eye, Rocket, Wallet } from '@/components/icons';
+import { Eye, Rocket, TriangleAlert, Wallet } from '@/components/icons';
 import { Funnel, Lightning, Magnet, Path } from '@/components/svg';
 import { useMessages } from './useMessages';
 import { useNavigation } from './useNavigation';
@@ -64,6 +64,13 @@ export function useWebsiteNavItems(websiteId: string) {
           label: t(labels.activation),
           icon: <Rocket />,
           path: renderPath('/activation'),
+        },
+        // Gmoon: what happens after a click on an action button: outcomes, where it breaks, reasons.
+        {
+          id: 'transactions',
+          label: t(labels.txFailures),
+          icon: <TriangleAlert />,
+          path: renderPath('/transactions'),
         },
         {
           id: 'funnel',
