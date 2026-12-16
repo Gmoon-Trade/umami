@@ -1,4 +1,4 @@
-import { Eye, Wallet } from '@/components/icons';
+import { Eye, Rocket, Wallet } from '@/components/icons';
 import { Funnel, Lightning, Magnet, Path } from '@/components/svg';
 import { useMessages } from './useMessages';
 import { useNavigation } from './useNavigation';
@@ -58,6 +58,13 @@ export function useWebsiteNavItems(websiteId: string) {
     {
       label: t(labels.behavior),
       items: [
+        // Gmoon: new visitors from the first visit to the first key action, with the window and the reasons.
+        {
+          id: 'activation',
+          label: t(labels.activation),
+          icon: <Rocket />,
+          path: renderPath('/activation'),
+        },
         {
           id: 'funnel',
           label: t(labels.funnels),

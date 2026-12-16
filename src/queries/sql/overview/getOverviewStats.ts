@@ -432,6 +432,14 @@ function firstLevel(column: string) {
   return `regexp_replace(coalesce(${column}, ''), '^(/[^/]+)/.+$', '\\1/*')`;
 }
 
+/** The first-touch source of each user (user_key, value), for reports outside the overview (Activation). */
+export function firstTouchQuery(
+  type: 'channel' | 'referrer' | 'utm' | 'referral',
+  getUserKeySQL: (alias: string) => string,
+) {
+  return getTableRows(type, getUserKeySQL).groupsQuery;
+}
+
 function getTableRows(
   type: OverviewTableType,
   getUserKeySQL: (alias: string) => string,
